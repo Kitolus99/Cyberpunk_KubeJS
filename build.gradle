@@ -1,0 +1,96 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = 'cyberpunk_kubejs'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+}
+
+repositories {
+    // ForgeGradle adds Forge + Maven Central
+    maven {
+        url 'https://cursemaven.com'
+        content {
+            includeGroup 'curse.maven'
+        }
+    }
+
+    // Local libs folder for depending on the Cyberpunk core mod JAR when used standalone
+    flatDir {
+        dirs 'libs'
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // KubeJS Forge 2001 for Minecraft 1.20.1 via CurseMaven
+    implementation fg.deobf("curse.maven:kubejs-238086:5853326")
+
+    // Depend on the Cyberpunk core mod JAR for API access when building standalone.
+    // Place the compiled cyberpunk-1.0.0.jar into the local libs/ directory.
+    compileOnly fg.deobf(files('libs/cyberpunk-1.0.0.jar'))
+}
+
+// Simple mods.toml expansion for this sub-mod
+import org.gradle.language.jvm.tasks.ProcessResources
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            forge_version          : forge_version,
+            mod_id                 : 'cyberpunk_kubejs',
+            mod_name               : 'Cyberpunk Cyberware KubeJS Integration',
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : 'KubeJS integration addon for Cyberpunk Cyberware System. Provides global.cyberware helpers and scripting APIs for registering cyberware items.',
+            forge_version_range    : forge_version_range,
+            minecraft_version_range: minecraft_version_range,
+            loader_version_range   : loader_version_range,
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+import org.gradle.jvm.tasks.Jar
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'     : 'cyberpunk_kubejs',
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors,
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        ])
+    }
+
+    finalizedBy 'reobfJar'
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            artifact jar
+        }
+    }
+}
